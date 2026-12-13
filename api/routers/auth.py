@@ -3,12 +3,16 @@ from api.schemas.auth_schemas import UserCreate, UserLogin, TokenResponse
 from api.utils.security import get_password_hash, verify_password, create_access_token
 from shared.utils.db_utils import get_db_connection
 from api.dependencies import get_current_user
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
 
 # In production, store this in an environment variable
-PROFESSOR_INVITE_CODE = "MAS-PROF-2026"
-ADMIN_INVITE_CODE = "MAS-ADMIN-MASTER"
+PROFESSOR_INVITE_CODE = os.getenv("PROFESSOR_INVITE_CODE")
+ADMIN_INVITE_CODE = os.getenv("ADMIN_INVITE_CODE")
 
 def row_to_dict(cursor, row):
     if not row:

@@ -40,6 +40,7 @@ class Submission(Base):
     DocumentType = Column(String(50), nullable=False)
     SubmissionText = Column(Text, nullable=True) # NVARCHAR(MAX) equivalent
     SubmissionDate = Column(DateTime, server_default=func.now())
+    Langue = Column(String(50), nullable=True)
 
     # Relationships
     student = relationship("Student", back_populates="submissions")
@@ -110,6 +111,31 @@ class FeedbackReport(Base):
     GeneratedAt = Column(DateTime, nullable=True)
     ApprovedAt = Column(DateTime, nullable=True)
     ProfessorObservations = Column(Text, nullable=True)
+    CorrectedBy = Column(Integer, nullable=True)
 
     # Relationships
     correction_result = relationship("CorrectionResult", back_populates="feedback_report")
+
+
+class ChatThread(Base):
+    __tablename__ = "ChatThread"
+
+    ThreadID = Column(String(36), primary_key=True)
+    StudentID = Column(Integer, ForeignKey("Students.StudentID"), nullable=False)
+    SessionID = Column(String(255), nullable=True)
+    CreatedAt = Column(DateTime, server_default=func.now())
+    LastUpdatedAt = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    messages = relationship("ChatMessage", back_populates="thread", cascade="all, delete-orphan")
+
+
+class ChatMessage(Base):
+    __tablename__ = "ChatMessage"
+
+    MessageID = Column(Integer, primary_key=True, autoincrement=True)
+    ThreadID = Column(String(36), ForeignKey("ChatThread.ThreadID"), nullable=False)
+    SenderRole = Column(String(50), nullable=False)  # 'student'/'tutor_ai'
+    MessageContent = Column(Text, nullable=False)
+    SentAt = Column(DateTime, server_default=func.now())
+
+    thread = relationship("ChatThread", back_populates="messages")

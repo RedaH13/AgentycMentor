@@ -6,6 +6,7 @@ from langchain_core.messages import HumanMessage
 from api.schemas.chat_schemas import ChatRequest
 from mas_orchestrator.graphs.chat_graph import chat_router
 from api.dependencies import get_current_student
+from api.models import FeedbackReport, PhaseEvaluation, ProgressTracking
 
 from api.database import get_db
 from shared.utils.db_utils import log_chat_interaction
@@ -14,55 +15,33 @@ from shared.utils.db_utils import  get_student_threads, get_thread_messages
 router = APIRouter(prefix="/chat", tags=["Conversational Tutor"])
 
 def fetch_student_report_context(session_id: str, db: Session) -> dict:
-    """
-    Executes raw SQL queries via SQLAlchemy to fetch the student's grading context
-    from FeedbackReports, PhaseEvaluations, and ProgressTracking
-    """
+    """Fetches the student's grading context across PostgreSQL/SQL Server"""
     report_dict = {}
 
-    # Fetch High-Level Feedback
-    feedback_query = text("""
-        SELECT ProfessorSummary, PedagogicalWarning 
-        FROM FeedbackReports 
-        WHERE SessionID = :session_id
-    """)
-    feedback_result = db.execute(feedback_query, {"session_id": session_id}).fetchone()
-    
-    if feedback_result:
+    feedback = db.query(FeedbackReport).filter(FeedbackReport.SessionID == session_id).first()
+    if feedback:
         report_dict["FeedbackReport"] = {
-            "ProfessorSummary": feedback_result.ProfessorSummary,
-            "PedagogicalWarning": feedback_result.PedagogicalWarning
+            "ProfessorSummary": feedback.ProfessorSummary,
+            "PedagogicalWarning": feedback.PedagogicalWarning,
         }
 
-    # Fetch Granular C2PCT Phase Scores
-    phases_query = text("""
-        SELECT PhaseName, Score, Justification 
-        FROM PhaseEvaluations 
-        WHERE SessionID = :session_id
-    """)
-    phases_result = db.execute(phases_query, {"session_id": session_id}).fetchall()
-    
-    if phases_result:
+    phases = db.query(PhaseEvaluation).filter(PhaseEvaluation.SessionID == session_id).all()
+    if phases:
         report_dict["PhaseEvaluations"] = [
-            {"PhaseName": row.PhaseName, "Score": row.Score, "Justification": row.Justification}
-            for row in phases_result
+            {"PhaseName": p.PhaseName, "Score": p.Score, "Justification": p.Justification}
+            for p in phases
         ]
 
-    # Fetch Persistent Difficulties
-    progress_query = text("""
-        SELECT DifficultyText, Status 
-        FROM ProgressTracking 
-        WHERE SessionID = :session_id AND Status = 'Active'
-    """)
-    progress_result = db.execute(progress_query, {"session_id": session_id}).fetchall()
-    
-    if progress_result:
+    progress = (
+        db.query(ProgressTracking)
+        .filter(ProgressTracking.SessionID == session_id, ProgressTracking.Status == "Active")
+        .all()
+    )
+    if progress:
         report_dict["ProgressTracking"] = [
-            {"DifficultyText": row.DifficultyText, "Status": row.Status}
-            for row in progress_result
+            {"DifficultyText": p.DifficultyText, "Status": p.Status}
+            for p in progress
         ]
-
-    # Return the dictionary if data found
     return report_dict if report_dict else None
 
 
